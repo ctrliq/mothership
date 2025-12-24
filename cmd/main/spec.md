@@ -1,0 +1,5 @@
+- Assumes the repos are already installed in yum.repos.d
+- Needs to be told what repos to process
+- Needs access to an S3 compatible storage for upload
+- Needs access information to be able to create repositories in a GitHub Org
+- Needs information on how to create, update, and commit to branches in those repositories

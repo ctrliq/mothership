@@ -1,0 +1,9 @@
+[lts-9.2]
+name=lts-9.2
+baseurl=https://depot.ciq.com/files/lts-9.2/rocky-lts-9.2.src
+username=${CIQ_DEPOT_USER}
+password=${CIQ_DEPOT_PASSWORD}
+gpgkey=https://ciq.com/keys/RPM-GPG-KEY-CIQ
+gpgcheck=1
+enabled=0
+priority=1

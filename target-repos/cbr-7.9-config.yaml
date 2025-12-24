@@ -1,0 +1,4 @@
+file_path: /opt/srcs/cbr-7.9-state.json
+path_to_srcs: /opt/srcs/cbr-7.9
+repos_to_sync:
+  - cbr-7.9

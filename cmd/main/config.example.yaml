@@ -1,0 +1,20 @@
+# Mothership Configuration Example
+# Specify which repositories to process
+repos_to_process:
+  - lts-8.6
+  - lts-9.2
+
+# S3-compatible storage configuration
+s3:
+  endpoint: https://s3.amazonaws.com # Optional, defaults to AWS S3
+  bucket: mothership-rpms
+  access_key: YOUR_ACCESS_KEY
+  secret_key: YOUR_SECRET_KEY
+  region: us-east-1 # Optional, defaults to us-east-1
+
+# GitHub configuration for source repository management
+github:
+  org: openela-main
+  token: ghp_yourGitHubPersonalAccessToken
+  author_name: Mothership Bot # Optional, defaults to "Mothership Bot"
+  author_email: bot@mothership.openela.org # Optional, defaults to this

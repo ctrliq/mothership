@@ -1,0 +1,4 @@
+file_path: /opt/srcs/lts-9.6-state.json
+path_to_srcs: /opt/srcs/lts-9.6
+repos_to_sync:
+  - lts-9.6

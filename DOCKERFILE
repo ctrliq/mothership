@@ -1,0 +1,54 @@
+# Copyright 2024 The Mothership Authors
+# SPDX-License-Identifier: Apache-2.0
+
+FROM rockylinux/rockylinux:10 AS builder
+
+# Install Go and necessary tools
+RUN dnf install -y \
+  golang \
+  git \
+  dnf-plugins-core \
+  yum-utils \
+  createrepo_c \
+  gettext \
+  && dnf clean all
+
+# Create directory structure for source repositories
+RUN mkdir -p /opt/srcs/lts-8.6 \
+  /opt/srcs/lts-8.8 \
+  /opt/srcs/lts-8.10 \
+  /opt/srcs/lts-9.2 \
+  /opt/srcs/lts-9.4 \
+  /opt/srcs/lts-9.6 \
+  /opt/srcs/cbr-7.9 \
+  /opt/config \
+  /opt/repos
+
+# Copy repository template files for the application
+COPY target-repos/*.repo.template /opt/repos/
+
+# Copy entrypoint script
+COPY target-repos/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+
+# Copy configuration files
+COPY target-repos/*.yaml /opt/config/
+
+# Set working directory
+WORKDIR /app
+
+# Copy go mod files
+COPY go.mod go.sum ./
+
+# Download dependencies
+RUN go mod download
+
+# Copy source code
+COPY . .
+
+# Build the application
+RUN go build -o /usr/local/bin/mship ./cmd/main
+
+# Set the entrypoint script
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
+CMD ["/usr/local/bin/mship"]
