@@ -7,6 +7,11 @@ import (
 	"os"
 	"slices"
 	"strings"
+
+	"github.com/openela/mothership/base/bugtracker"
+	"github.com/openela/mothership/base/forge"
+	"github.com/openela/mothership/base/storage"
+	"golang.org/x/crypto/openpgp"
 )
 
 const (
@@ -31,6 +36,31 @@ type Config struct {
 	S3 S3Config `yaml:"s3"`
 	// GitHub configuration
 	GitHub GitHubConfig `yaml:"github"`
+
+	// Initialized components
+	Storage    storage.Storage         `yaml:"-"`
+	Forge      forge.Forge             `yaml:"-"`
+	Bugtracker bugtracker.Bugtracker   `yaml:"-"`
+	GPGKeys    openpgp.EntityList      `yaml:"-"`
+
+	// Additional configuration
+	Rolling   bool   `yaml:"rolling"`
+	PublicURI string `yaml:"public_uri"`
+
+	// Forge configuration
+	ForgeConfig struct {
+		MakeRepoPublic bool `yaml:"make_repo_public"`
+	} `yaml:"forge"`
+
+	// Bugtracker configuration
+	BugtrackerConfig struct {
+		Repo string `yaml:"repo"`
+	} `yaml:"bugtracker"`
+
+	// GPG key configuration
+	GPGKeyConfig struct {
+		Keys []string `yaml:"keys"`
+	} `yaml:"gpg_keys"`
 }
 
 // S3Config holds S3 storage configuration
@@ -75,7 +105,21 @@ func loadConfig() (*Config, error) {
 	cfg.GitHub.AppId = os.Getenv(envGitHubAppId)
 	cfg.GitHub.PrivateKey = os.Getenv(envGitHubAppKey)
 
-	return cfg, validateConfig(cfg)
+	// Set defaults
+	cfg.Rolling = false
+	cfg.PublicURI = "https://mothership.openela.org"
+	cfg.ForgeConfig.MakeRepoPublic = false
+
+	if err := validateConfig(cfg); err != nil {
+		return nil, err
+	}
+
+	// Initialize components (Storage, Forge, Bugtracker, GPG)
+	if err := InitializeComponents(cfg); err != nil {
+		return nil, fmt.Errorf("failed to initialize components: %w", err)
+	}
+
+	return cfg, nil
 }
 
 // validateConfig ensures all required configuration fields are set
