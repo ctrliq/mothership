@@ -11,14 +11,22 @@ if [ ! -f "$ENV_FILE" ]; then
     exit 1
 fi
 
+# Get the absolute path to the project root
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 echo "Building Docker image..."
 docker build -t mothership-refactor -f DOCKERFILE .
 
 echo ""
 echo "Starting interactive shell in container with credentials from $ENV_FILE..."
-echo "Repos will be configured with depot credentials"
+echo "Source code is mounted at /app for live development"
+echo "Run 'go build -o /tmp/mship ./cmd/main && /tmp/mship' to test your changes"
 echo "Type 'exit' to leave the container"
 echo ""
 
-# The entrypoint script will substitute env vars into repo files, then exec bash
-docker run --rm -it --env-file "$ENV_FILE" mothership-refactor bash
+# Mount source code into the container for live development
+docker run --rm -it \
+  --env-file "$ENV_FILE" \
+  -v "$PROJECT_ROOT:/app" \
+  -w /app \
+  mothership-refactor bash

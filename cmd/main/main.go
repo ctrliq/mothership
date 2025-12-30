@@ -16,8 +16,6 @@ const (
 	exitCodeConfigError  = 1
 	exitCodeReleaseError = 2
 	exitCodeProcessError = 3
-
-	releaseFile = "/etc/redhat-release"
 )
 
 func main() {
@@ -51,6 +49,9 @@ func main() {
 		os.Exit(exitCodeReleaseError)
 	}
 
+	fmt.Println(releases)
+	os.Exit(0)
+
 	// Process each release
 	for _, release := range releases {
 		slog.Info("Processing release", "release", release.Name, "repo", release.RepoID)
@@ -70,105 +71,6 @@ func main() {
 			slog.Warn("Failed package", "name", pkg.PackageName, "checksum", pkg.Checksum, "error", pkg.Error)
 		}
 	}
-}
-
-// releases examines the environment we are running in and gathers necessary info from
-// the RPM repositories configured for this process.
-//
-// Original code extracted from:
-// - worker_client/app.go: getRedHatRelease() - reads /etc/redhat-release
-// - worker_client/state/system_state/system_state.go: Args struct and reposToSync configuration
-//
-// This function:
-// 1. Reads the system release from /etc/redhat-release
-// 2. Creates Release objects for each configured repository
-func releases(reposToProcess []string) ([]Release, error) {
-	// Read the Red Hat release file to determine what OS we're running on
-	// This comes from worker_client/app.go:getRedHatRelease()
-	releaseBytes, err := os.ReadFile(releaseFile)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read /etc/redhat-release: %w", err)
-	}
-	releaseName := strings.TrimSpace(string(releaseBytes))
-	slog.Info("Detected release", "release", releaseName)
-	// Extract version information from release string
-	// Pattern: "release X.Y" where X is major, Y is minor
-	matches := releaseRegex.FindStringSubmatch(releaseName)
-	if len(matches) < 2 {
-		return nil, fmt.Errorf("failed to parse version from release: %s", releaseName)
-	}
-	versionStr := matches[1]
-	// Get major version
-	var majorVersion int
-	fmt.Sscanf(versionStr, "%d", &majorVersion)
-	// Build releases only for repos we're configured to process
-	var releases []Release
-	for _, repoID := range reposToProcess {
-		releases = append(releases, Release{
-			Name:         releaseName,
-			RepoID:       repoID,
-			MajorVersion: majorVersion,
-			Version:      versionStr,
-		})
-	}
-	slog.Info("Configured to process repositories", "count", len(releases))
-	return releases, nil
-}
-
-// processRelease processes all packages in a single release/repository
-// This implements the core ProcessRPM workflow for a batch of packages
-func processRelease(release Release, proc *processor.Processor, stateMgr state.StateManager, reporter reporter.ErrorReporter, cfg *Config) error {
-	slog.Info("Creating batch for release", "repo", release.RepoID)
-
-	// Create batch for this repository
-	batch, err := stateMgr.CreateBatch(release.RepoID)
-	if err != nil {
-		return fmt.Errorf("failed to create batch: %w", err)
-	}
-
-	// Create working directory for this release
-	workDir := fmt.Sprintf("/tmp/mothership-sync-%s", release.RepoID)
-	if err := os.MkdirAll(workDir, 0755); err != nil {
-		return fmt.Errorf("failed to create work directory: %w", err)
-	}
-	defer os.RemoveAll(workDir)
-
-	// Sync packages from repository
-	slog.Info("Syncing packages from repository", "repo", release.RepoID)
-	packages, err := proc.SyncPackages([]string{release.RepoID}, workDir, true)
-	if err != nil {
-		return fmt.Errorf("failed to sync packages: %w", err)
-	}
-
-	slog.Info("Processing packages", "count", len(packages), "repo", release.RepoID)
-
-	// Process each package
-	successCount := 0
-	failCount := 0
-	for i, pkg := range packages {
-		slog.Info("Processing package", "index", i+1, "total", len(packages), "package", pkg.Name)
-
-		err := processPackage(pkg, release, proc, stateMgr, batch.Name, reporter)
-		if err != nil {
-			failCount++
-			reporter.ReportPackageError(pkg.Name, pkg.Checksum, err.Error())
-			// Fail fast - continue to next package
-			slog.Error("Package processing failed, continuing to next", "package", pkg.Name, "error", err)
-			continue
-		}
-		successCount++
-	}
-
-	// Seal the batch
-	slog.Info("Sealing batch", "batch", batch.Name)
-	if err := stateMgr.SealBatch(batch.Name); err != nil {
-		return fmt.Errorf("failed to seal batch: %w", err)
-	}
-
-	// Report summary
-	reporter.ReportBatchSummary(batch.Name, release.RepoID, successCount, failCount, len(packages))
-
-	return nil
 }
 
 // processPackage processes a single SRPM package
