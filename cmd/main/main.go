@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"os"
@@ -16,9 +17,40 @@ const (
 	exitCodeConfigError  = 1
 	exitCodeReleaseError = 2
 	exitCodeProcessError = 3
+	exitCodeStateError   = 4
 )
 
 func main() {
+	// TODO: add service to logger tags
+	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	slog.SetDefault(logger)
+
+	ctx := context.Background()
+
+	// Load configuration
+	cfg, err := loadConfig()
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to load configuration", "error", err)
+		os.Exit(exitCodeConfigError)
+	}
+
+	redHatRelease, err := getRedHatRelease()
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed getting redhat release", "error", err)
+		os.Exit(exitCodeReleaseError)
+	}
+
+	slog.Info("got red hat release", "release", redHatRelease)
+
+	// create State
+	systemState, err := createState(ctx, "")
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed creating system state", "error", err)
+		os.Exit(exitCodeStateError)
+	}
+}
+
+func oldMain() {
 	// TODO: add service to logger tags
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)

@@ -50,6 +50,8 @@ func (s *Server) ListBatches(_ context.Context, req *mothershippb.ListBatchesReq
 	}, nil
 }
 
+// This looks like it just creates a batch in the DB and returns that.
+// The Batch seems to be all empty or default values `time.Now()` `sql.NullTime{}`
 func (s *Server) CreateBatch(ctx context.Context, req *mothershippb.CreateBatchRequest) (*mothershippb.Batch, error) {
 	worker, err := s.getWorkerIdentity(ctx)
 	if err != nil {
@@ -57,7 +59,7 @@ func (s *Server) CreateBatch(ctx context.Context, req *mothershippb.CreateBatchR
 	}
 
 	batch := &mothership_db.Batch{
-		Name:          base.NameGen("batches"),
+		Name:          base.NameGen("batches"), // adds a random number to "batches" `%s/%d`
 		WorkerID:      worker.WorkerID,
 		CreateTime:    time.Now(),
 		UpdateTime:    time.Now(),

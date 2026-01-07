@@ -58,7 +58,7 @@ func Run(ctx context.Context, rootURI string, forceRelease string, s state.State
 	}
 
 	// Create batch
-	batch, err := srpmArchiver.CreateBatch(
+	batch, err := srpmArchiver.CreateBatch( // ./rpc/batch.go
 		ctx,
 		&mothershippb.CreateBatchRequest{
 			Batch: &mothershippb.Batch{},
@@ -72,7 +72,7 @@ func Run(ctx context.Context, rootURI string, forceRelease string, s state.State
 	var allOperationNames []string
 	defer func() {
 		slog.Info("sealing batch", "batch", batch.Name)
-		_, _ = srpmArchiver.SealBatch(
+		_, _ = srpmArchiver.SealBatch( // ./rpc/batch.go
 			ctx,
 			&mothershippb.SealBatchRequest{
 				Name:           batch.Name,
@@ -82,7 +82,7 @@ func Run(ctx context.Context, rootURI string, forceRelease string, s state.State
 	}()
 
 	for _, obj := range dirtyObjects {
-		entry, err := srpmArchiver.SubmitEntry(
+		entry, err := srpmArchiver.SubmitEntry( // ./rpc/entry.go
 			ctx,
 			&mothershippb.SubmitEntryRequest{
 				ProcessRpmRequest: &mothershippb.ProcessRPMRequest{
